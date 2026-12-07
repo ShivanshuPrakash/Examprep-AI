@@ -13,8 +13,10 @@ const S = { session: null, scope: 'this', history: [], quiz: null, cards: null, 
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 6000); }
 async function api(path, body) {
   let r;
-  try { r = await fetch('/api/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...ids, ...body }) }); }
-  catch { throw new Error('Could not reach the AI. Check your internet connection.'); }
+  const ac = new AbortController(); const to = setTimeout(() => ac.abort(), 110000);
+  try { r = await fetch('/api/' + path, { method: 'POST', signal: ac.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...ids, ...body }) }); }
+  catch (e) { throw new Error(e.name === 'AbortError' ? 'The AI took too long. Please try again.' : 'Could not reach the AI. Check your internet connection.'); }
+  finally { clearTimeout(to); }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || (data.detail && data.detail[0] && 'Please check your input.') || 'Something went wrong. Please try again.');
   return data;

@@ -66,3 +66,17 @@ def test_upload_waits_until_processed(monkeypatch):
         f.state = next(states); return f
     g.client.files.get = get
     assert g.upload_pdf(b"%PDF-1.4 x", "a.pdf") == "https://gen/files/1"
+
+
+def test_discovers_real_model_when_configured_names_do_not_exist():
+    g = make(("bad-1", "bad-2")); tried = []
+    class M:
+        def __init__(self, name, acts): self.name, self.supported_actions = name, acts
+    g.client.models.list = lambda: [M("models/gemini-x-flash", ["generateContent"]), M("models/embed-flash", ["embedContent"]), M("models/pro-big", ["generateContent"])]
+    def fake(model, contents, config):
+        tried.append(model)
+        if model.startswith("bad"): raise api_error(404, f"models/{model} is not found")
+        return Resp("works")
+    g.client.models.generate_content = fake
+    assert g.generate("S", [{"role": "user", "parts": [{"text": "x"}]}]) == "works"
+    assert tried == ["bad-1", "bad-2", "gemini-x-flash"]

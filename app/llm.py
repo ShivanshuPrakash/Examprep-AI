@@ -20,8 +20,35 @@ class GeminiLLM:
     def __init__(self, api_key, models):
         from google import genai
         self._genai = genai
-        self.client = genai.Client(api_key=api_key)
+        from google.genai import types
+        self.client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=70_000))   # 70 s, never hang forever
         self.models = models
+        self._found = None
+
+    def available_models(self):
+        """Models this API key can really use (asked from Google). Cached."""
+        if self._found is None:
+            found = []
+            try:
+                for m in self.client.models.list():
+                    name = (m.name or "").replace("models/", "")
+                    acts = [str(a) for a in (getattr(m, "supported_actions", None) or [])]
+                    if "flash" in name and "generateContent" in acts and not any(x in name for x in ("image", "tts", "live", "audio", "embed", "robotics", "computer")):
+                        found.append(name)
+            except Exception as e:
+                log.warning("could not list models: %r", e)
+            # stable names first, then newest-looking, "lite" last
+            found.sort(key=lambda n: ("preview" in n or "exp" in n, "lite" in n, n), reverse=False)
+            self._found = found
+        return self._found
+
+    def diagnose(self):
+        out = {"configured_models": self.models, "available_flash_models": self.available_models(), "test": None}
+        try:
+            out["test"] = {"ok": True, "model": None, "reply": self.generate("Reply with the single word OK.", [{"role": "user", "parts": [{"text": "ping"}]}], max_tokens=20)[:40]}
+        except LLMError as e:
+            out["test"] = {"ok": False, "error": e.user_message, "detail": getattr(e, "detail", "")}
+        return out
 
     # ---- files ----
     def upload_pdf(self, data: bytes, name: str) -> str:
@@ -58,7 +85,14 @@ class GeminiLLM:
         if schema is not None:
             cfg.update(response_mime_type="application/json", response_schema=schema)
         last = None
-        for model in self.models:
+        tried = set()
+        queue = list(self.models)
+        discovered = False
+        while queue:
+            model = queue.pop(0)
+            if model in tried:
+                continue
+            tried.add(model)
             for attempt in (1, 2):
                 try:
                     r = self.client.models.generate_content(model=model, contents=contents,
@@ -82,11 +116,19 @@ class GeminiLLM:
                     if schema is not None and isinstance(e, ValueError) and attempt == 1:
                         continue                                    # broken JSON: try once more
                     break
+            if not queue and not discovered and last is not None and getattr(last, "code", None) in (400, 404):
+                discovered = True                                   # none of our names worked: ask Google what exists
+                queue = [m for m in self.available_models() if m not in tried][:3]
         raise self._wrap(last)
 
     def _wrap(self, e):
         code = getattr(e, "code", None)
         log.error("Gemini error: %r", e)
+        err = self._wrap2(e, code)
+        err.detail = repr(e)[:300]
+        return err
+
+    def _wrap2(self, e, code):
         if code in (429, 503):
             return BusyError("The AI is busy right now (free quota). Please try again in a minute.")
         if code in (401, 403) or "api key" in str(e).lower():

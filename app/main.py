@@ -82,6 +82,14 @@ def health():
 def home():
     return FileResponse(STATIC / "index.html")
 
+@app.get("/diag")
+def diag(_=Depends(limit)):
+    """Safe self-check for the site owner: shows which Gemini models work. Never shows the key."""
+    llm = get_llm()
+    if hasattr(llm, "diagnose"):
+        return llm.diagnose()
+    return {"mode": "fake"}
+
 @app.get("/config.json")
 def public_config():
     return {"site": config.SITE_URL}
