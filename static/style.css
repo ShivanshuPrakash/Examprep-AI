@@ -111,3 +111,10 @@ textarea{width:100%;resize:vertical}
 .pick-list .sub{display:block;font-size:.8rem;color:var(--muted);margin-top:2px}
 .pick-list h3{margin:14px 0 2px;font-size:.95rem}
 [hidden]{display:none!important}
+
+.quota{position:relative;margin-left:auto;margin-right:12px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;font:500 .78rem var(--mono,monospace);color:var(--muted);cursor:default;white-space:nowrap}
+.quota.low{border-color:#f5c542;color:#f5c542}.quota.out{border-color:#f87171;color:#f87171}
+.qpop{display:none;position:absolute;right:0;top:130%;z-index:20;min-width:260px;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;white-space:normal;color:var(--text,#e6edf3);line-height:1.5;font-family:inherit}
+.quota:hover .qpop,.quota:focus .qpop{display:block}
+.qbar{height:6px;border-radius:6px;background:var(--line);margin:4px 0 10px;overflow:hidden}.qbar i{display:block;height:100%;background:var(--accent)}
+@media(max-width:700px){.quota{margin-left:0;order:5}}

@@ -104,3 +104,12 @@ def test_catalog_for_picker(client):
     assert client.get("/api/catalog/subjects?branch=XYZ&semester=3").status_code == 400
     items = client.get("/api/catalog/papers?subjectId=s1").json()["items"]
     assert items[0]["merged"] is True and items[-1]["kind"] == "notes" and len(items) == 5
+
+
+def test_usage_meter_counts_but_never_counts_itself(client):
+    u0 = client.get("/api/usage").json()
+    assert client.get("/api/usage").json()["you_used"] == u0["you_used"]          # reading is free
+    client.post("/api/session", json={"paperId": "p1", "subjectId": "s1"})
+    u1 = client.get("/api/usage").json()
+    assert u1["you_used"] == u0["you_used"] + 1 and u1["day_used"] == u0["day_used"] + 1
+    assert u1["you_limit"] > 0 and u1["day_limit"] > 0 and u1["day_resets_at"] > 0

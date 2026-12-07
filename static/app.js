@@ -18,9 +18,27 @@ async function api(path, body) {
   catch (e) { throw new Error(e.name === 'AbortError' ? 'The AI took too long. Please try again.' : 'Could not reach the AI. Check your internet connection.'); }
   finally { clearTimeout(to); }
   const data = await r.json().catch(() => ({}));
+  refreshUsage();
   if (!r.ok) throw new Error(data.error || (data.detail && data.detail[0] && 'Please check your input.') || 'Something went wrong. Please try again.');
   return data;
 }
+async function refreshUsage() {
+  try {
+    const u = await (await fetch('/api/usage')).json();
+    const left = Math.max(0, u.you_limit - u.you_used), dayLeft = Math.max(0, u.day_limit - u.day_used);
+    const q = $('#quota'); q.hidden = false;
+    q.classList.toggle('out', left === 0 || dayLeft === 0);
+    q.classList.toggle('low', !q.classList.contains('out') && (left <= 5 || dayLeft <= u.day_limit * 0.1));
+    $('#quotaMain').textContent = `⚡ ${left}/${u.you_limit} left`;
+    const reset = new Date(u.day_resets_at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const mins = Math.ceil(u.you_resets_in / 60);
+    $('#quotaPop').innerHTML = `<strong>Your usage</strong><div class="qbar"><i style="width:${u.you_used / u.you_limit * 100}%"></i></div>`
+      + `${u.you_used} of ${u.you_limit} AI actions used in the last 10 minutes.${u.you_used ? ` Next slot frees in about ${mins} min.` : ''}<br><br>`
+      + `<strong>Whole service today</strong><div class="qbar"><i style="width:${u.day_used / u.day_limit * 100}%"></i></div>`
+      + `${u.day_used} of ${u.day_limit} used. Resets at ${reset}.<br><br><span style="opacity:.7">Chat, quiz, flashcards, heatmap, predict, mock, check and plan each count as one action. Google's own free limit may apply on top.</span>`;
+  } catch {}
+}
+setInterval(refreshUsage, 60000);
 async function busy(btn, fn) {
   const label = btn.textContent; btn.disabled = true; btn.textContent = 'Working…';
   try { return await fn(); } catch (e) { toast(e.message); } finally { btn.disabled = false; btn.textContent = label; }
@@ -46,6 +64,7 @@ const short = (label) => { const m = String(label).match(/(Mid|End)\s*Term\s*([A
 
 // ---------- start ----------
 async function start() {
+  refreshUsage();
   if (!ids.paperId || !ids.subjectId) { return showPicker(); }
   try {
     setTimeout(() => { if (!S.session) $('#loadingText').textContent = 'Still loading… the ExamPrep server may be waking up (up to a minute).'; }, 8000);

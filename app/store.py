@@ -53,3 +53,10 @@ def count_today():
         c.execute("UPDATE usage SET n = n + 1 WHERE day=?", (day,))
         c.commit()
         return c.execute("SELECT n FROM usage WHERE day=?", (day,)).fetchone()[0]
+
+def peek_today():
+    """Today's count without adding one (used by the usage meter)."""
+    day = time.strftime("%Y-%m-%d")
+    with _lock:
+        r = _conn().execute("SELECT n FROM usage WHERE day=?", (day,)).fetchone()
+    return r[0] if r else 0

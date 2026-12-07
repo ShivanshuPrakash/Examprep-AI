@@ -25,8 +25,11 @@ async def _llm_err(_, e):
 
 _hits = collections.defaultdict(collections.deque)
 
+def _ip(request: Request):
+    return (request.headers.get("x-forwarded-for") or request.client.host or "?").split(",")[0].strip()
+
 def limit(request: Request):
-    ip = (request.headers.get("x-forwarded-for") or request.client.host or "?").split(",")[0].strip()
+    ip = _ip(request)
     now = time.time()
     q = _hits[ip]
     while q and now - q[0] > 600:
@@ -89,6 +92,21 @@ def diag(_=Depends(limit)):
     if hasattr(llm, "diagnose"):
         return llm.diagnose()
     return {"mode": "fake"}
+
+@app.get("/api/usage")
+def usage(request: Request):
+    """How much of the allowance is used. Reading this never counts as an AI action."""
+    now = time.time()
+    q = _hits[_ip(request)]
+    while q and now - q[0] > 600:
+        q.popleft()
+    day_used = store.peek_today()
+    t = time.gmtime(now)
+    to_midnight = 86400 - (t.tm_hour * 3600 + t.tm_min * 60 + t.tm_sec)      # the daily counter resets at 00:00 UTC
+    return {"you_used": len(q), "you_limit": config.RATE_PER_10MIN,
+            "you_resets_in": int(600 - (now - q[0])) if q else 0,
+            "day_used": min(day_used, config.DAILY_LIMIT), "day_limit": config.DAILY_LIMIT,
+            "day_resets_at": int(now + to_midnight)}
 
 @app.get("/config.json")
 def public_config():
