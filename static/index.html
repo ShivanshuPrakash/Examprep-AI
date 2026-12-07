@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ExamPrep AI</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+
+<header class="top">
+  <div class="brand"><span class="pulse"></span> Exam<b>Prep</b> <span class="ai">AI</span></div>
+  <div class="context" id="context" hidden>
+    <div class="subj"><strong id="subjName"></strong><span id="subjMeta" class="meta"></span></div>
+    <div class="paperchip" id="paperChip"></div>
+  </div>
+  <div class="scope" id="scopeBox" hidden title="What the AI reads when you chat">
+    <button data-scope="this" class="on">This paper</button><button data-scope="all">All papers</button>
+  </div>
+</header>
+
+<main id="app">
+  <section id="loading" class="center-card"><div class="spinner"></div><p id="loadingText">Loading the paper into AI memory…</p></section>
+  <section id="fatal" class="center-card" hidden><h2 id="fatalTitle">Something went wrong</h2><p id="fatalText"></p><p><a id="fatalLink" class="btn" href="#" hidden>Back to ExamPrep</a> <button class="btn" onclick="location.reload()">Try again</button></p></section>
+
+  <div id="workspace" hidden>
+    <nav class="tabs" id="tabs" role="tablist">
+      <button data-tab="chat" class="on">💬 Chat</button>
+      <button data-tab="summary">📝 Summary</button>
+      <button data-tab="quiz">🧠 Quiz</button>
+      <button data-tab="cards">🗂 Flashcards</button>
+      <button data-tab="heat">🔥 Heatmap</button>
+      <button data-tab="predict">🎯 Predict</button>
+      <button data-tab="mock">📄 Mock paper</button>
+      <button data-tab="check">✅ Check answer</button>
+      <button data-tab="plan">📅 Study plan</button>
+    </nav>
+
+    <!-- CHAT -->
+    <section class="panel on" id="p-chat">
+      <div class="chat" id="chatLog"></div>
+      <div class="chips" id="chips"></div>
+      <form class="composer" id="composer">
+        <textarea id="msg" rows="1" maxlength="2000" placeholder="Ask about this paper or the syllabus…"></textarea>
+        <button class="btn primary" id="sendBtn" type="submit">Send</button>
+      </form>
+      <div class="chat-tools"><button class="link" id="clearChat">Clear chat</button><button class="link" id="exportChat">Export chat</button></div>
+    </section>
+
+    <!-- SUMMARY -->
+    <section class="panel" id="p-summary"><div class="head"><h2>Revision summary</h2><button class="btn primary" id="goSummary">Generate</button></div><div class="out md" id="outSummary"><p class="hint">Get the paper pattern, the topics asked unit by unit, and tips to score well.</p></div></section>
+
+    <!-- QUIZ -->
+    <section class="panel" id="p-quiz">
+      <div id="quizSetup" class="head wrap"><h2>Quiz me</h2>
+        <label>Questions <select id="quizN"><option>5</option><option selected>8</option><option>10</option><option>15</option></select></label>
+        <label>Unit <select id="quizUnit"><option value="">All units</option></select></label>
+        <button class="btn primary" id="goQuiz">Start quiz</button></div>
+      <div id="quizBody"><p class="hint">Exam-style multiple choice questions made from this paper and the syllabus. New questions every time.</p></div>
+    </section>
+
+    <!-- FLASHCARDS -->
+    <section class="panel" id="p-cards">
+      <div class="head wrap"><h2>Flashcards</h2><label>Cards <select id="cardsN"><option>8</option><option selected>12</option><option>20</option></select></label><button class="btn primary" id="goCards">Make flashcards</button></div>
+      <div id="cardsBody"><p class="hint">Flip each card to check yourself. Cards for the highest-scoring topics come first.</p></div>
+    </section>
+
+    <!-- HEATMAP -->
+    <section class="panel" id="p-heat">
+      <div class="head wrap"><h2>Topic weightage</h2><div class="seg" id="heatScope"><button data-s="this" class="on">This paper</button><button data-s="all">All papers</button></div><button class="btn primary" id="goHeat">Draw heatmap</button></div>
+      <div class="out" id="outHeat"><p class="hint">See how the marks are spread over units and topics. "All papers" shows every past paper side by side so you can spot what repeats.</p></div>
+    </section>
+
+    <!-- PREDICT -->
+    <section class="panel" id="p-predict"><div class="head wrap"><h2>Predict the next paper</h2><button class="btn primary" id="goPredict">Predict</button></div><div class="out" id="outPredict"><p class="hint">Uses all past papers of this subject: how often each topic came and how recently, plus likely questions.</p></div></section>
+
+    <!-- MOCK -->
+    <section class="panel" id="p-mock"><div class="head wrap"><h2>Mock paper</h2><button class="btn primary" id="goMock">Create mock paper</button><button class="btn" id="printMock" hidden>Print / Save PDF</button></div><div class="out md" id="outMock"><p class="hint">A fresh 75-mark practice paper in your university's format (1 compulsory question + 2 per unit).</p></div></section>
+
+    <!-- CHECK -->
+    <section class="panel" id="p-check">
+      <div class="head wrap"><h2>Check my answer</h2><button class="btn" id="loadQs">Pick a question from this paper</button></div>
+      <div id="qList" class="qlist" hidden></div>
+      <label class="field">Question<textarea id="chkQ" rows="2" placeholder="Type or pick the question…"></textarea></label>
+      <label class="field">Your answer<textarea id="chkA" rows="6" placeholder="Write your answer like in the exam…"></textarea></label>
+      <p><button class="btn primary" id="goCheck">Grade my answer</button></p>
+      <div class="out" id="outCheck"></div>
+    </section>
+
+    <!-- PLAN -->
+    <section class="panel" id="p-plan"><div class="head wrap"><h2>Study plan</h2><label>Days left <select id="planDays"><option>3</option><option>5</option><option selected>7</option><option>10</option><option>14</option></select></label><button class="btn primary" id="goPlan">Make my plan</button></div><div class="out md" id="outPlan"><p class="hint">A day-by-day plan that starts with the topics that carry the most marks.</p></div></section>
+  </div>
+</main>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
