@@ -23,6 +23,12 @@ def _get(path):
 def get_subject(subject_id):
     return _get(f"/api/subjects/{subject_id}").json()
 
+def list_subjects(branch, semester):
+    from urllib.parse import urlencode
+    data = _get("/api/subjects?" + urlencode({"branch": branch, "semester": semester})).json()
+    data = data if isinstance(data, list) else data.get("items", [])
+    return [{k: x.get(k) for k in ("id", "name", "branch", "semester", "credits")} for x in data]
+
 def list_resources(subject_id, kind):
     data = _get(f"/api/subjects/{subject_id}/resources?kind={kind}").json()
     return data if isinstance(data, list) else data.get("items", [])

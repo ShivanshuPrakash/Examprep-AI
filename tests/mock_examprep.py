@@ -24,6 +24,10 @@ RES = [
 app = FastAPI()
 HITS = {"files": 0}
 
+@app.get("/api/subjects")
+def subjects(branch: str = "CSE", semester: int = 7):
+    return [SUBJECT] if (branch, semester) == ("CSE", 7) else []
+
 @app.get("/api/subjects/{sid}")
 def subject(sid):
     if sid != "s1":

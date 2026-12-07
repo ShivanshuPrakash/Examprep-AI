@@ -95,3 +95,12 @@ def test_rate_limit(client, monkeypatch):
 def test_static_page_and_health(client):
     assert client.get("/health").json()["ok"]
     assert "ExamPrep AI" in client.get("/").text if (__import__("pathlib").Path("static/index.html").exists()) else True
+
+
+def test_catalog_for_picker(client):
+    r = client.get("/api/catalog/subjects?branch=CSE&semester=7").json()
+    assert r["subjects"][0]["id"] == "s1"
+    assert client.get("/api/catalog/subjects?branch=CSE&semester=3").json()["subjects"] == []
+    assert client.get("/api/catalog/subjects?branch=XYZ&semester=3").status_code == 400
+    items = client.get("/api/catalog/papers?subjectId=s1").json()["items"]
+    assert items[0]["merged"] is True and items[-1]["kind"] == "notes" and len(items) == 5

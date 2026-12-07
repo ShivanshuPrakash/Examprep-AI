@@ -44,19 +44,14 @@ const short = (label) => { const m = String(label).match(/(Mid|End)\s*Term\s*([A
 
 // ---------- start ----------
 async function start() {
-  if (!ids.paperId || !ids.subjectId) {
-    $('#loading').hidden = true; $('#fatal').hidden = false;
-    $('#fatalTitle').textContent = 'Open me from a paper';
-    $('#fatalText').textContent = 'Go to a subject on ExamPrep and click “Ask with AI” next to a paper or note. I load that paper automatically.';
-    $('.center-card .btn[onclick]') && ($('.center-card .btn[onclick]').hidden = true);
-    try { const c = await (await fetch('/config.json')).json(); if (c.site) { const a = $('#fatalLink'); a.href = c.site; a.hidden = false; } } catch {}
-    return;
-  }
+  if (!ids.paperId || !ids.subjectId) { return showPicker(); }
   try {
     setTimeout(() => { if (!S.session) $('#loadingText').textContent = 'Still loading… the ExamPrep server may be waking up (up to a minute).'; }, 8000);
     S.session = await api('session', {});
   } catch (e) {
-    $('#loading').hidden = true; $('#fatal').hidden = false; $('#fatalText').textContent = e.message; return;
+    $('#loading').hidden = true; $('#fatal').hidden = false; $('#fatalText').textContent = e.message; $('#fatalPick').hidden = false;
+    try { const c = await (await fetch('/config.json')).json(); if (c.site) { const a = $('#fatalLink'); a.href = c.site; a.hidden = false; } } catch {}
+    return;
   }
   const { subject, doc, papers } = S.session;
   $('#subjName').textContent = subject.name;
@@ -70,6 +65,41 @@ async function start() {
   addBubble('ai', `Hi! I've loaded **${doc.title}** for **${subject.name}**. Ask me anything from this paper or the syllabus, or use the tabs above for a quiz, flashcards, the topic heatmap or a paper prediction.`);
   const chips = ['Summarize this paper', 'Which topics carry the most marks?', 'Which questions are important?', 'Explain Question 1 step by step'];
   $('#chips').innerHTML = chips.map((c) => `<button type="button">${esc(c)}</button>`).join('');
+}
+
+// ---------- picker (when opened without a paper) ----------
+async function getJSON(path) {
+  const r = await fetch(path); const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Something went wrong. Please try again.');
+  return d;
+}
+function openPaper(paperId, subjectId) { location.search = '?' + new URLSearchParams({ paperId, subjectId }).toString(); }
+async function showPicker() {
+  $('#loading').hidden = true; $('#picker').hidden = false;
+  const br = $('#pkBranch'), sem = $('#pkSem'), subj = $('#pkSubjects'), pap = $('#pkPapers');
+  sem.innerHTML = [1, 2, 3, 4, 5, 6, 7].map((n) => `<option value="${n}"${n === 7 ? ' selected' : ''}>Semester ${n}</option>`).join('');
+  try { const sv = JSON.parse(localStorage.getItem('ep_pick') || '{}'); if (sv.b) br.value = sv.b; if (sv.s) sem.value = sv.s; } catch {}
+  async function loadSubjects() {
+    pap.hidden = true; subj.innerHTML = '<p class="hint">Loading subjects… (the ExamPrep server may take up to a minute to wake up)</p>';
+    try { localStorage.setItem('ep_pick', JSON.stringify({ b: br.value, s: sem.value })); } catch {}
+    try {
+      const { subjects } = await getJSON(`/api/catalog/subjects?branch=${br.value}&semester=${sem.value}`);
+      subj.innerHTML = subjects.length ? subjects.map((x) => `<button type="button" data-id="${esc(x.id)}">${esc(x.name)}${x.credits ? `<span class="sub">${esc(x.credits)} credits</span>` : ''}</button>`).join('') : '<p class="hint">No subjects found for this branch and semester.</p>';
+    } catch (e) { subj.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
+  }
+  br.onchange = sem.onchange = loadSubjects;
+  subj.onclick = async (ev) => {
+    const b = ev.target.closest('button'); if (!b) return;
+    pap.hidden = false; pap.innerHTML = '<p class="hint">Loading papers…</p>';
+    try {
+      const { items } = await getJSON('/api/catalog/papers?subjectId=' + encodeURIComponent(b.dataset.id));
+      if (!items.length) { pap.innerHTML = '<p class="hint">No papers or notes have been uploaded for this subject yet.</p>'; return; }
+      pap.innerHTML = '<h3>Choose a paper or notes</h3>' + items.map((x) => `<button type="button" data-p="${esc(x.id)}" data-s="${esc(b.dataset.id)}">${x.kind === 'notes' ? '📘' : '📄'} ${esc(x.title || 'Paper')}${x.merged ? '<span class="sub">Best for paper prediction: all papers merged</span>' : ''}</button>`).join('');
+      pap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (e) { pap.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
+  };
+  pap.onclick = (ev) => { const b = ev.target.closest('button'); if (b) openPaper(b.dataset.p, b.dataset.s); };
+  loadSubjects();
 }
 
 // ---------- tabs + scope ----------

@@ -22,7 +22,17 @@
 
 <main id="app">
   <section id="loading" class="center-card"><div class="spinner"></div><p id="loadingText">Loading the paper into AI memory…</p></section>
-  <section id="fatal" class="center-card" hidden><h2 id="fatalTitle">Something went wrong</h2><p id="fatalText"></p><p><a id="fatalLink" class="btn" href="#" hidden>Back to ExamPrep</a> <button class="btn" onclick="location.reload()">Try again</button></p></section>
+  <section id="picker" class="picker" hidden>
+    <h2>Pick a paper to study</h2>
+    <p class="hint">Choose your branch, semester and subject. I will load the paper and the syllabus, then you can chat, take quizzes, make flashcards, see the topic heatmap or predict the next paper.</p>
+    <div class="pick-row">
+      <label>Branch <select id="pkBranch"><option>CSE</option><option>IT</option><option>ECE</option><option>EEE</option></select></label>
+      <label>Semester <select id="pkSem"></select></label>
+    </div>
+    <div id="pkSubjects" class="pick-list"></div>
+    <div id="pkPapers" class="pick-list" hidden></div>
+  </section>
+  <section id="fatal" class="center-card" hidden><h2 id="fatalTitle">Something went wrong</h2><p id="fatalText"></p><p><a id="fatalPick" class="btn" href="/" hidden>Choose another paper</a> <a id="fatalLink" class="btn" href="#" hidden>Back to ExamPrep</a> <button class="btn" onclick="location.reload()">Try again</button></p></section>
 
   <div id="workspace" hidden>
     <nav class="tabs" id="tabs" role="tablist">

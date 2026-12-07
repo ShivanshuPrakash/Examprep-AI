@@ -5,6 +5,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from . import config, engine, store
+from . import examprep
 from .examprep import SourceError
 from .llm import BusyError, LLMError, get_llm
 
@@ -84,6 +85,24 @@ def home():
 @app.get("/config.json")
 def public_config():
     return {"site": config.SITE_URL}
+
+@app.get("/api/catalog/subjects")
+def catalog_subjects(branch: str = "CSE", semester: int = 7, _=Depends(limit)):
+    if branch not in ("CSE", "IT", "ECE", "EEE") or not 1 <= semester <= 8:
+        raise HTTPException(400, "Choose a valid branch and semester.")
+    return {"subjects": examprep.list_subjects(branch, semester)}
+
+@app.get("/api/catalog/papers")
+def catalog_papers(subjectId: str, _=Depends(limit)):
+    if not subjectId or len(subjectId) > 80:
+        raise HTTPException(400, "Missing subject.")
+    out = []
+    for kind in ("paper", "notes"):
+        for r in examprep.list_resources(subjectId, kind):
+            out.append({"id": r["id"], "kind": kind, "title": r.get("title"), "year": r.get("paper_year"),
+                        "exam_type": r.get("exam_type"), "merged": examprep.is_merged(r)})
+    out.sort(key=lambda x: (x["kind"] != "paper", not x["merged"], str(x["title"])))
+    return {"items": out}
 
 @app.post("/api/session")
 def session(b: Base, _=Depends(limit)):
